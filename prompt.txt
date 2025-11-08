@@ -1,0 +1,319 @@
+{
+  "project_name": "liveness-detection-app",
+  "description": "Real-time liveness detection web application with Go backend and React TypeScript frontend",
+  "tech_stack": {
+    "backend": {
+      "language": "Go",
+      "version": "1.22+",
+      "framework": "Fiber",
+      "description": "High-performance web framework with Express-like API",
+      "packages": [
+        "github.com/gofiber/fiber/v2",
+        "github.com/gofiber/websocket/v2",
+        "gocv.io/x/gocv",
+        "github.com/Kagami/go-face",
+        "github.com/mattn/go-sqlite3",
+        "github.com/golang-jwt/jwt/v5",
+        "github.com/joho/godotenv"
+      ],
+      "features": [
+        "RESTful API endpoints for user management",
+        "WebSocket server for real-time video streaming",
+        "Face detection and liveness verification",
+        "JWT authentication",
+        "Session management",
+        "SQLite database integration with single-file database"
+      ]
+    },
+    "database": {
+      "type": "SQLite",
+      "version": "3.40+",
+      "driver": "github.com/mattn/go-sqlite3",
+      "file": "liveness.db",
+      "configuration": {
+        "journal_mode": "WAL",
+        "synchronous": "NORMAL",
+        "cache_size": -64000,
+        "foreign_keys": true,
+        "busy_timeout": 5000
+      },
+      "schema": {
+        "tables": [
+          {
+            "name": "users",
+            "columns": [
+              {"name": "id", "type": "INTEGER PRIMARY KEY AUTOINCREMENT"},
+              {"name": "email", "type": "TEXT UNIQUE NOT NULL"},
+              {"name": "password_hash", "type": "TEXT NOT NULL"},
+              {"name": "created_at", "type": "DATETIME DEFAULT CURRENT_TIMESTAMP"},
+              {"name": "updated_at", "type": "DATETIME DEFAULT CURRENT_TIMESTAMP"}
+            ],
+            "indexes": [
+              "CREATE INDEX idx_users_email ON users(email)"
+            ]
+          },
+          {
+            "name": "liveness_sessions",
+            "columns": [
+              {"name": "id", "type": "INTEGER PRIMARY KEY AUTOINCREMENT"},
+              {"name": "user_id", "type": "INTEGER"},
+              {"name": "result", "type": "TEXT NOT NULL CHECK(result IN ('real', 'fake'))"},
+              {"name": "confidence", "type": "REAL NOT NULL"},
+              {"name": "timestamp", "type": "DATETIME DEFAULT CURRENT_TIMESTAMP"},
+              {"name": "metadata", "type": "TEXT"},
+              {"name": "FOREIGN KEY(user_id)", "type": "REFERENCES users(id) ON DELETE CASCADE"}
+            ],
+            "indexes": [
+              "CREATE INDEX idx_sessions_user_id ON liveness_sessions(user_id)",
+              "CREATE INDEX idx_sessions_timestamp ON liveness_sessions(timestamp)"
+            ]
+          },
+          {
+            "name": "detection_logs",
+            "columns": [
+              {"name": "id", "type": "INTEGER PRIMARY KEY AUTOINCREMENT"},
+              {"name": "session_id", "type": "INTEGER"},
+              {"name": "frame_number", "type": "INTEGER"},
+              {"name": "detection_result", "type": "TEXT CHECK(detection_result IN ('real', 'fake'))"},
+              {"name": "confidence_score", "type": "REAL"},
+              {"name": "timestamp", "type": "DATETIME DEFAULT CURRENT_TIMESTAMP"},
+              {"name": "FOREIGN KEY(session_id)", "type": "REFERENCES liveness_sessions(id) ON DELETE CASCADE"}
+            ],
+            "indexes": [
+              "CREATE INDEX idx_logs_session_id ON detection_logs(session_id)"
+            ]
+          }
+        ]
+      }
+    },
+    "deployment": {
+      "containerization": "Docker",
+      "orchestration": "Docker Compose",
+      "server": "Contabo VPS",
+      "reverse_proxy": "Nginx",
+      "database_persistence": "Volume mount for SQLite database file"
+    }
+  },
+  "implementation_steps": [
+    {
+      "step": 1,
+      "title": "Backend Setup",
+      "tasks": [
+        "Initialize Go module: go mod init liveness-backend",
+        "Install Fiber framework and dependencies",
+        "Install SQLite driver: go get github.com/mattn/go-sqlite3",
+        "Set up project folder structure",
+        "Create database initialization script with schema",
+        "Set up environment configuration with .env file",
+        "Configure CGO_ENABLED=1 for SQLite compilation"
+      ]
+    },
+    {
+      "step": 2,
+      "title": "Backend Core Features",
+      "tasks": [
+        "Initialize SQLite database with WAL mode for better concurrency",
+        "Create database connection singleton with proper PRAGMA settings",
+        "Implement database migrations for table creation",
+        "Implement JWT authentication middleware",
+        "Create user registration and login handlers",
+        "Set up WebSocket upgrade handler with Fiber",
+        "Implement camera frame reception via WebSocket",
+        "Integrate GoCV for face detection",
+        "Load and integrate liveness detection model (ONNX)",
+        "Create detection service with frame processing pipeline",
+        "Implement session management and logging to SQLite",
+        "Add proper connection handling with single writer pattern"
+      ]
+    },
+    {
+      "step": 3,
+      "title": "Frontend Setup (Unchanged)",
+      "tasks": [
+        "Initialize React project with Vite: pnpm create vite liveness-frontend --template react-ts",
+        "Install dependencies: pnpm add react-router-dom zustand @tanstack/react-query axios",
+        "Set up Tailwind CSS and shadcn/ui",
+        "Create folder structure for components, hooks, services, stores",
+        "Configure TypeScript strict mode",
+        "Set up environment variables for API URLs"
+      ]
+    },
+    {
+      "step": 4,
+      "title": "Frontend Core Features (Unchanged)",
+      "tasks": [
+        "Implement camera access hook using getUserMedia API",
+        "Create WebSocket connection hook with reconnection logic",
+        "Build VideoStream component with canvas for drawing",
+        "Implement frame capture and encoding (JPEG)",
+        "Create WebSocket message handlers for detection results",
+        "Build FaceOverlay component for bounding box visualization",
+        "Implement authentication flow with JWT storage",
+        "Create Zustand stores for auth and detection state",
+        "Build UI components for login, dashboard, and live detection"
+      ]
+    },
+    {
+      "step": 5,
+      "title": "Integration and Testing",
+      "tasks": [
+        "Connect frontend WebSocket to backend endpoint",
+        "Test real-time video streaming",
+        "Verify liveness detection accuracy with test videos/photos",
+        "Test SQLite write performance under concurrent load",
+        "Implement error handling for camera access denied",
+        "Add loading states and user feedback",
+        "Test authentication flow end-to-end",
+        "Optimize frame rate and image quality",
+        "Test on different browsers (Chrome, Firefox, Safari)",
+        "Verify database file integrity and backup procedures"
+      ]
+    },
+    {
+      "step": 6,
+      "title": "Deployment",
+      "tasks": [
+        "Create Dockerfile for Go backend with CGO enabled",
+        "Create Dockerfile for React frontend with Nginx",
+        "Set up docker-compose.yml with backend and frontend services",
+        "Configure volume mount for SQLite database persistence",
+        "Configure Nginx reverse proxy for WebSocket support",
+        "Deploy to Contabo VPS",
+        "Set up SSL certificates with Let's Encrypt",
+        "Configure firewall rules",
+        "Set up monitoring and logging",
+        "Implement database backup strategy (periodic file copy)"
+      ]
+    }
+  ],
+  "database_management": {
+    "connection_setup": {
+      "dsn": "file:liveness.db?_journal_mode=WAL&_synchronous=NORMAL&_cache_size=-64000&_foreign_keys=on&_busy_timeout=5000",
+      "description": "WAL mode enables better concurrent reads, NORMAL synchronous for balanced performance/safety"
+    },
+    "best_practices": [
+      "Use prepared statements for all queries to prevent SQL injection",
+      "Enable WAL (Write-Ahead Logging) mode for concurrent read access",
+      "Set busy_timeout to handle write contention gracefully",
+      "Use transactions for batch operations to improve performance",
+      "Implement single database connection pool with max 1 writer",
+      "Enable foreign key constraints for data integrity",
+      "Use WITHOUT ROWID tables for tables with composite primary keys",
+      "Implement regular VACUUM operations for database optimization",
+      "Store JSON data as TEXT and parse in application layer"
+    ],
+    "migration_strategy": {
+      "approach": "Version-based SQL migration files",
+      "storage": "migrations/ directory with numbered SQL files",
+      "tracking": "schema_migrations table to track applied migrations",
+      "example_files": [
+        "001_create_users_table.sql",
+        "002_create_sessions_table.sql",
+        "003_create_logs_table.sql"
+      ]
+    },
+    "backup_strategy": {
+      "method": "Periodic file copy with SQLite backup API",
+      "frequency": "Daily automated backups",
+      "retention": "Keep last 7 daily backups",
+      "location": "Separate backup directory outside container",
+      "implementation": "Go goroutine with time.Ticker for scheduled backups"
+    }
+  },
+  "go_sqlite_implementation": {
+    "database_initialization": {
+      "code_structure": "internal/database/sqlite.go",
+      "connection_example": "db, err := sql.Open(\"sqlite3\", \"file:liveness.db?_journal_mode=WAL&_foreign_keys=on\")",
+      "pragma_settings": [
+        "PRAGMA journal_mode=WAL",
+        "PRAGMA synchronous=NORMAL",
+        "PRAGMA cache_size=-64000",
+        "PRAGMA foreign_keys=ON",
+        "PRAGMA busy_timeout=5000"
+      ]
+    },
+    "concurrency_handling": {
+      "pattern": "Connection pool with serialized writes",
+      "reads": "Multiple concurrent readers supported with WAL mode",
+      "writes": "Single writer with busy_timeout retry mechanism",
+      "recommendation": "Use channels or mutex for coordinating write operations"
+    },
+    "query_patterns": {
+      "prepared_statements": "Always use db.Prepare() for repeated queries",
+      "transactions": "Wrap batch operations in db.Begin() / tx.Commit()",
+      "context_usage": "Use context.Context for query cancellation and timeouts"
+    }
+  },
+  "performance_optimizations": [
+    "Enable WAL mode for concurrent reads during writes",
+    "Use prepared statements and statement caching",
+    "Batch INSERT operations within transactions (10x-100x faster)",
+    "Set PRAGMA synchronous=NORMAL for better write performance",
+    "Use WITHOUT ROWID for tables with natural primary keys",
+    "Implement connection pooling with SetMaxOpenConns(1) for single writer",
+    "Add appropriate indexes on frequently queried columns",
+    "Use goroutines for concurrent frame processing (not database writes)",
+    "Implement frame buffering to handle network latency",
+    "Cache face detection models in memory",
+    "Compress WebSocket messages with permessage-deflate"
+  ],
+  "security_considerations": [
+    "Use HTTPS/WSS for all communication",
+    "Implement rate limiting on WebSocket connections",
+    "Validate and sanitize all user inputs",
+    "Hash passwords with bcrypt (cost factor 12+)",
+    "Use secure JWT secret keys (256-bit minimum)",
+    "Implement CORS policy for frontend domain only",
+    "Limit frame upload size to prevent DoS attacks",
+    "Add session timeout for idle connections",
+    "Implement CSP headers on frontend",
+    "Store database file with restricted permissions (chmod 600)",
+    "Regular database backups to prevent data loss",
+    "Enable foreign key constraints to maintain referential integrity"
+  ],
+  "sqlite_specific_considerations": {
+    "advantages": [
+      "Zero configuration - no separate database server needed",
+      "Single file database - easy to backup and deploy",
+      "Lightweight and fast for read-heavy workloads",
+      "Perfect for embedded applications and single-server deployments",
+      "Cross-platform compatibility",
+      "ACID compliant with proper configuration",
+      "Easy Docker deployment with volume mounts"
+    ],
+    "limitations": [
+      "Single concurrent writer (reads can be concurrent with WAL)",
+      "Not suitable for high-concurrency write-heavy applications",
+      "No built-in replication or clustering",
+      "File-level locking limits scalability",
+      "Maximum database size of 281 TB (practically unlimited for this use case)"
+    ],
+    "when_to_migrate_to_postgresql": [
+      "More than 100 concurrent users writing data simultaneously",
+      "Need for horizontal scaling across multiple servers",
+      "Requirement for built-in replication and high availability",
+      "Complex analytical queries requiring advanced PostgreSQL features",
+      "Database size exceeding several GB with heavy concurrent writes"
+    ]
+  },
+  "docker_compose_updates": {
+    "backend_service": {
+      "build": "./backend",
+      "environment": [
+        "CGO_ENABLED=1",
+        "DATABASE_PATH=/data/liveness.db",
+        "JWT_SECRET=${JWT_SECRET}"
+      ],
+      "volumes": [
+        "sqlite-data:/data",
+        "./models:/app/models"
+      ]
+    },
+    "volumes": {
+      "sqlite-data": {
+        "driver": "local"
+      }
+    },
+    "notes": "No separate database container needed - SQLite runs in-process"
+  }
+}
